@@ -1,0 +1,4 @@
+import {createHash,randomBytes} from "node:crypto";
+import {prisma} from "@/lib/prisma";
+export async function issueAuthToken(userId:string,purpose:"VERIFY_EMAIL"|"RESET_PASSWORD"){const token=randomBytes(32).toString("hex");const tokenHash=createHash("sha256").update(token).digest("hex");await prisma.authToken.create({data:{userId,purpose,tokenHash,expiresAt:new Date(Date.now()+30*60*1000)}});return token;}
+export async function consumeAuthToken(token:string,purpose:"VERIFY_EMAIL"|"RESET_PASSWORD"){const tokenHash=createHash("sha256").update(token).digest("hex");const row=await prisma.authToken.findUnique({where:{tokenHash}});if(!row||row.purpose!==purpose||row.consumedAt||row.expiresAt.getTime()<Date.now())return null;const claimed=await prisma.authToken.updateMany({where:{id:row.id,purpose,consumedAt:null,expiresAt:{gt:new Date()}},data:{consumedAt:new Date()}});if(claimed.count!==1)return null;return prisma.user.findUnique({where:{id:row.userId}});}

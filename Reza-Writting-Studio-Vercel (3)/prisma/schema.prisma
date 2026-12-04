@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  name      String?
+  passwordHash String?
+  role      String    @default("USER")
+  plan      String    @default("FREE")
+  projects  Project[]
+  emailVerifiedAt DateTime?
+  mfaSecret String?
+  mfaEnabled Boolean @default(false)
+  subscriptions Subscription[]
+  authTokens AuthToken[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+model Project {
+  id        String           @id @default(cuid())
+  ownerId   String
+  owner     User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title     String
+  kind      String           @default("html")
+  content   Json
+  favorite  Boolean          @default(false)
+  archived  Boolean          @default(false)
+  versions  ProjectVersion[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  @@index([ownerId, updatedAt])
+}
+model ProjectVersion {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  content   Json
+  createdAt DateTime @default(now())
+  @@index([projectId, createdAt])
+}
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  targetId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
+
+model AiUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  day       String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+  @@unique([userId, day])
+}
+
+model Subscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider String @default("sslcommerz")
+  providerSessionId String? @unique
+  transactionId String? @unique
+  status String @default("PENDING")
+  plan String @default("PRO")
+  amount Int
+  currency String @default("BDT")
+  startsAt DateTime?
+  endsAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, status])
+}
+model AuthToken {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  purpose String
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, purpose])
+}
